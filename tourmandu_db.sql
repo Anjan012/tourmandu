@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: 127.0.0.1
--- Generation Time: Jan 04, 2026 at 02:42 AM
+-- Generation Time: Feb 24, 2026 at 08:59 AM
 -- Server version: 10.4.32-MariaDB
 -- PHP Version: 8.2.12
 
@@ -54,7 +54,11 @@ INSERT INTO `book_form` (`book_id`, `name`, `email`, `phone`, `address`, `guests
 (9, 'Balaram Kafleeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee', 'b@gmail.com', '9843238782', 'Lokhanthali', 2, '2026-01-20', '2026-01-25', 2, 1, 'Pending'),
 (10, 'ram Kafleeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee', 'b@gmail.com', '9843238782', 'Lokhanthali', 2, '2026-01-20', '0000-00-00', 2, 1, 'Pending'),
 (11, 'Balaram Kafleuuuu', 'jackymessi7@gmail.com', '9843238782', 'Lokhanthali', 1, '2026-01-05', '2026-01-07', 6, 1, 'Pending'),
-(12, 'aram Kafleuuuu', 'jackymessi7@gmail.com', '9843238782', 'Lokhanthali', 1, '2026-01-05', '0000-00-00', 6, 1, 'Pending');
+(12, 'aram Kafleuuuu', 'jackymessi7@gmail.com', '9843238782', 'Lokhanthali', 1, '2026-01-05', '0000-00-00', 6, 1, 'Pending'),
+(13, 'Anjan khadka', 'anjankhadka199@gmail.com', '9813175695', 'bkt', 3, '2026-02-26', '2026-02-28', 40, 12, 'Pending'),
+(14, 'Accessories', 'test@example.com', '9813175695', 'dew', 3, '2026-02-26', '2026-02-27', 58, 12, 'Pending'),
+(15, 'Accessories', 'test@example.com', '9813175695', 'dew', 1, '2026-02-26', '2026-02-27', 58, 12, 'Pending'),
+(16, 'Anjan khadka', 'anjankhadka199@gmail.com', '9813175695', 'gfhj', 1, '2026-02-26', '2026-02-28', 6, 12, 'Pending');
 
 -- --------------------------------------------------------
 
@@ -102,7 +106,8 @@ CREATE TABLE `customers` (
 
 INSERT INTO `customers` (`customer_id`, `Name`, `Address`, `Email`, `phoneNumber`, `userName`, `Password`, `is_admin`) VALUES
 (1, 'Admin', 'Baneshwor', 'balaramk@gmail.com', '9849426293', 'bk', '123', 1),
-(2, 'Rohit Kafle', 'Bhaktpur', 'kaflerohit@gmail.com', '9876544326', 'rk', 'r123', 0);
+(2, 'Rohit Kafle', 'Bhaktpur', 'kaflerohit@gmail.com', '9876544326', 'rk', 'r123', 0),
+(12, 'Anjan khadka', 'BKT', 'anjan@gmail.com', '9876543212', 'ak', '123', 0);
 
 -- --------------------------------------------------------
 
@@ -115,21 +120,26 @@ CREATE TABLE `package` (
   `image` varchar(255) NOT NULL,
   `location` varchar(255) NOT NULL,
   `duration` varchar(255) NOT NULL,
-  `price` int(30) NOT NULL
+  `price` int(30) NOT NULL,
+  `category` varchar(100) DEFAULT NULL,
+  `region` varchar(100) DEFAULT NULL,
+  `activities` text DEFAULT NULL,
+  `description` text DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
 -- Dumping data for table `package`
 --
 
-INSERT INTO `package` (`package_id`, `image`, `location`, `duration`, `price`) VALUES
-(2, 'ilam.jpg', 'Ilam', '6Days/5Night', 12000),
-(6, 'sddefault.jpg', 'Chitawan National Park', '3Days/2Night', 7000),
-(19, 'download.jpeg', 'Phewa Lake', '4day/3Night', 8000),
-(20, 'national-parks-banner.jpg', 'Rara', '7Days/6Night', 18000),
-(40, 'chitlang-photo.jpg', 'lalitpur', '3Days', 2500),
-(41, 'pathivara-tour-package-945x474.jpg', 'phewa lakhe', '2Days/1Night', 10000),
-(56, 'download.jpeg', 'Phewa', '2Days/1Night', 1245);
+INSERT INTO `package` (`package_id`, `image`, `location`, `duration`, `price`, `category`, `region`, `activities`, `description`) VALUES
+(2, 'ilam.jpg', 'Ilam', '6Days/5Night', 12000, 'Hill', 'Eastern', 'trekking,tea garden,sightseeing,nature', 'beautiful tea gardens peaceful hill environment scenic landscapes'),
+(6, 'sddefault.jpg', 'Chitawan National Park', '3Days/2Night', 7000, 'Wildlife', 'Central', 'jungle safari,wildlife,bird watching,jeep safari', 'national park rich wildlife experience jungle adventure nature'),
+(19, 'download.jpeg', 'Phewa Lake', '4day/3Night', 8000, 'Lake', 'Western', 'boating,sightseeing,photography,relaxation', 'beautiful lake boating experience mountain reflection peaceful environment'),
+(20, 'national-parks-banner.jpg', 'Rara', '7Days/6Night', 18000, 'Lake', 'Mid-Western', 'trekking,boating,camping,nature', 'largest lake in nepal remote natural beauty peaceful environment'),
+(40, 'chitlang-photo.jpg', 'lalitpur', '3Days', 2500, 'Cultural', 'Central', 'heritage tour,temple visit,sightseeing,photography', 'ancient temples cultural heritage traditional architecture historical city'),
+(41, 'pathivara-tour-package-945x474.jpg', 'phewa lakhe', '2Days/1Night', 10000, NULL, NULL, NULL, NULL),
+(56, 'download.jpeg', 'Phewa Lake', '2Days/1Night', 1245, 'Lake', 'Western', 'boating,sightseeing,relaxation', 'popular lake destination boating mountain views peaceful tourism'),
+(58, 'download (28).jpg', 'test', '2/3 days', 30000, 'hill, test', 'Eastern', 'trekking', 'beautiful');
 
 -- --------------------------------------------------------
 
@@ -193,7 +203,7 @@ ALTER TABLE `payments`
 -- AUTO_INCREMENT for table `book_form`
 --
 ALTER TABLE `book_form`
-  MODIFY `book_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=13;
+  MODIFY `book_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=17;
 
 --
 -- AUTO_INCREMENT for table `contactus`
@@ -205,13 +215,13 @@ ALTER TABLE `contactus`
 -- AUTO_INCREMENT for table `customers`
 --
 ALTER TABLE `customers`
-  MODIFY `customer_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=12;
+  MODIFY `customer_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=13;
 
 --
 -- AUTO_INCREMENT for table `package`
 --
 ALTER TABLE `package`
-  MODIFY `package_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=58;
+  MODIFY `package_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=59;
 
 --
 -- AUTO_INCREMENT for table `payments`
