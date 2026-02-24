@@ -1,26 +1,151 @@
 <?php
 session_start();
+include 'connection.php';
 
 /* ---------------- Validate Package ID ---------------- */
 $package_id = isset($_GET['id']) ? $_GET['id'] : '';
+
 if (empty($package_id) || !ctype_digit($package_id)) {
     header("Location: packages.php");
     exit;
 }
 
-/* ---------------- Fetch Package Duration ---------------- */
-include 'connection.php';
+/* ---------------- Fetch Current Package ---------------- */
+$sql_current = "SELECT * FROM package WHERE package_id = ?";
+$stmt_current = $conn->prepare($sql_current);
+$stmt_current->bind_param("i", $package_id);
+$stmt_current->execute();
+$result_current = $stmt_current->get_result();
 
-$sql = "SELECT duration FROM package WHERE package_id = ?";
-$stmt = $conn->prepare($sql);
-$stmt->bind_param("i", $package_id);
-$stmt->execute();
-$result = $stmt->get_result();
-$row = $result->fetch_assoc();
+if ($result_current->num_rows == 0) {
+    header("Location: packages.php");
+    exit;
+}
 
-$duration = $row['duration'];   
+$current_package = $result_current->fetch_assoc();
+
+/* ---------------- Extract Duration Days ---------------- */
+$duration = $current_package['duration'];
 preg_match('/(\d+)/', $duration, $matches);
-$days = (int)$matches[1];       
+$days = isset($matches[1]) ? (int)$matches[1] : 1;
+
+
+/* ============================================================
+   =============== RECOMMENDATION SYSTEM ======================
+   TF-IDF + COSINE SIMILARITY (Robust Version)
+   ============================================================ */
+
+// Fetch other packages
+$sql_all = "SELECT * FROM package WHERE package_id != ?";
+$stmt_all = $conn->prepare($sql_all);
+$stmt_all->bind_param("i", $package_id);
+$stmt_all->execute();
+$result_all = $stmt_all->get_result();
+
+$packages = [];
+while ($row = $result_all->fetch_assoc()) {
+    $packages[] = $row;
+}
+
+/* -------- If less than 1 package, skip recommendation -------- */
+$top_recommendations = [];
+
+if (count($packages) > 0) {
+
+    /* ---------- Text Processing Function ---------- */
+    function createDocument($pkg) {
+        $text = '';
+
+        $text .= str_repeat($pkg['category'] . ' ', 3);
+        $text .= str_repeat($pkg['region'] . ' ', 2);
+        $text .= str_repeat($pkg['activities'] . ' ', 2);
+        $text .= $pkg['description'];
+
+        $text = strtolower($text);
+        $text = preg_replace('/[^a-z0-9\s]/', '', $text);
+        $words = array_filter(explode(' ', $text));
+
+        return $words;
+    }
+
+    /* ---------- Build Documents ---------- */
+    $documents = [];
+    $documents[$package_id] = createDocument($current_package);
+
+    foreach ($packages as $pkg) {
+        $documents[$pkg['package_id']] = createDocument($pkg);
+    }
+
+    /* ---------- Build Vocabulary ---------- */
+    $vocabulary = [];
+    foreach ($documents as $doc) {
+        foreach ($doc as $word) {
+            $vocabulary[$word] = true;
+        }
+    }
+    $vocabulary = array_keys($vocabulary);
+
+    $N = count($documents);
+
+    /* ---------- Compute IDF ---------- */
+    $idf = [];
+    foreach ($vocabulary as $term) {
+        $df = 0;
+        foreach ($documents as $doc) {
+            if (in_array($term, $doc)) {
+                $df++;
+            }
+        }
+        $idf[$term] = log(($N + 1) / ($df + 1)); // smoothed IDF
+    }
+
+    /* ---------- Compute TF-IDF Vectors ---------- */
+    $vectors = [];
+
+    foreach ($documents as $pid => $doc) {
+        $tf = array_count_values($doc);
+        $vector = [];
+
+        foreach ($vocabulary as $term) {
+            $term_tf = isset($tf[$term]) ? $tf[$term] : 0;
+            $vector[$term] = $term_tf * $idf[$term];
+        }
+
+        $vectors[$pid] = $vector;
+    }
+
+    /* ---------- Cosine Similarity ---------- */
+    function cosineSimilarity($vec1, $vec2) {
+        $dot = 0;
+        $norm1 = 0;
+        $norm2 = 0;
+
+        foreach ($vec1 as $key => $value) {
+            $dot += $value * $vec2[$key];
+            $norm1 += $value * $value;
+            $norm2 += $vec2[$key] * $vec2[$key];
+        }
+
+        if ($norm1 == 0 || $norm2 == 0) {
+            return 0;
+        }
+
+        return $dot / (sqrt($norm1) * sqrt($norm2));
+    }
+
+    /* ---------- Calculate Similarity ---------- */
+    $scores = [];
+    $current_vector = $vectors[$package_id];
+
+    foreach ($vectors as $pid => $vector) {
+        if ($pid == $package_id) continue;
+        $scores[$pid] = cosineSimilarity($current_vector, $vector);
+    }
+
+    arsort($scores);
+
+    $top_recommendations = array_slice($scores, 0, 4, true);
+}
 ?>
 
 <!DOCTYPE html>
@@ -174,6 +299,11 @@ $days = (int)$matches[1];
             text-transform: uppercase;
             letter-spacing: 4px;
         }
+        .recommend-item:hover {
+    transform: scale(1.03);
+    transition: 0.3s ease;
+    box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+}
 
         @media (max-width: 992px) {
             .booking-container {
@@ -258,42 +388,38 @@ $days = (int)$matches[1];
         </div>
 
         <!-- Right: Recommendations -->
-        <div class="recommend-side">
-            <h3>You may also like</h3>
+        <!-- Right: Recommendations -->
+<div class="recommend-side">
+    <h3>Recommended Packages</h3>
 
-            <div class="recommend-item">
-                <img src="https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=400" alt="Annapurna">
-                <div class="recommend-content">
-                    <h4>Annapurna Base Camp Trek</h4>
-                    <p>12 days • Moderate • Stunning Himalayan views</p>
-                </div>
-            </div>
+   <?php if (!empty($top_recommendations)): ?>
+    <?php foreach ($top_recommendations as $rec_id => $score): ?>
+        <?php foreach ($packages as $pkg): ?>
+            <?php if ($pkg['package_id'] == $rec_id): ?>
 
-            <div class="recommend-item">
-                <img src="https://images.unsplash.com/photo-1605640840602-14ac0a8b3536?w=400" alt="Everest">
-                <div class="recommend-content">
-                    <h4>Everest View Trek</h4>
-                    <p>8 days • Easy-Moderate • Best mountain panoramas</p>
-                </div>
-            </div>
+                <a href="book.php?id=<?php echo $pkg['package_id']; ?>" 
+                   style="text-decoration: none; color: inherit;">
 
-            <div class="recommend-item">
-                <img src="https://images.unsplash.com/photo-1516483638261-f4dbaf036963?w=400" alt="Langtang">
-                <div class="recommend-content">
-                    <h4>Langtang Valley Trek</h4>
-                    <p>9 days • Moderate • Tamang culture & glaciers</p>
-                </div>
-            </div>
+                    <div class="recommend-item" style="cursor:pointer; margin-bottom: 1.5rem; padding-bottom: 1.5rem; border-bottom: 1px solid #eee;">
+                        <img src="uploads/<?php echo htmlspecialchars($pkg['image']); ?>" alt="">
+                        <div class="recommend-content">
+                            <h4><?php echo htmlspecialchars($pkg['location']); ?></h4>
+                            <p>
+                                <?php echo htmlspecialchars($pkg['duration']); ?> • 
+                                Rs <?php echo htmlspecialchars($pkg['price']); ?>
+                            </p>
+                        </div>
+                    </div>
 
-            <div class="recommend-item">
-                <img src="https://images.unsplash.com/photo-1625504611841-8a0e3d3e6d3f?w=400" alt="Ghorepani">
-                <div class="recommend-content">
-                    <h4>Ghorepani Poon Hill</h4>
-                    <p>5 days • Easy • Famous sunrise viewpoint</p>
-                </div>
-            </div>
+                </a>
 
-        </div>
+            <?php endif; ?>
+        <?php endforeach; ?>
+    <?php endforeach; ?>
+<?php else: ?>
+    <p>No recommendations available.</p>
+<?php endif; ?>
+</div>
 
     </div>
 </section>
