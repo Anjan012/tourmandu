@@ -10,34 +10,57 @@ if (!isset($_SESSION['is_admin']) || $_SESSION['is_admin'] !== true) {
 
 // Handle form submission
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
-    $location = $_POST["location"];
-    $duration = $_POST["duration"];
-    $price = $_POST["price"];
+    $location    = trim($_POST["location"] ?? '');
+    $description = trim($_POST["description"] ?? '');
+    $duration    = trim($_POST["duration"] ?? '');
+    $price       = trim($_POST["price"] ?? '');
+    $category    = trim($_POST["category"] ?? '');
+    $region      = trim($_POST["region"] ?? '');
+    $activities  = trim($_POST["activities"] ?? '');
 
-    // Create uploads folder if not exists
+    // Image upload
+    $image_name = null;
     $upload_dir = "uploads/";
     if (!is_dir($upload_dir)) mkdir($upload_dir, 0777, true);
 
-    // File upload
     if (isset($_FILES["image"]) && $_FILES["image"]["error"] == 0) {
         $file_name = basename($_FILES["image"]["name"]);
         $target_file = $upload_dir . $file_name;
         $file_type = strtolower(pathinfo($target_file, PATHINFO_EXTENSION));
-        $allowed_types = ['jpg','jpeg','png','gif'];
+        $allowed_types = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
 
-        if (!in_array($file_type, $allowed_types)) die("Only JPG, JPEG, PNG & GIF files allowed.");
-
-        if (move_uploaded_file($_FILES["image"]["tmp_name"], $target_file)) {
-            $query = "INSERT INTO package (image, location, duration, price) VALUES (?, ?, ?, ?)";
-            $stmt = $conn->prepare($query);
-            $stmt->bind_param("ssss", $file_name, $location, $duration, $price);
-            $stmt->execute();
-            $stmt->close();
-        } else {
-            echo "Error uploading image.";
+        if (in_array($file_type, $allowed_types)) {
+            if (move_uploaded_file($_FILES["image"]["tmp_name"], $target_file)) {
+                $image_name = $file_name;
+            }
         }
+    }
+
+    if ($image_name && $location && $duration && $price) {
+        $query = "INSERT INTO package 
+                  (image, location, description, duration, price, category, region, activities) 
+                  VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+        
+        $stmt = $conn->prepare($query);
+        $stmt->bind_param("ssssisss", 
+            $image_name, 
+            $location, 
+            $description, 
+            $duration, 
+            $price, 
+            $category, 
+            $region, 
+            $activities
+        );
+
+        if ($stmt->execute()) {
+            $success = "Package added successfully!";
+        } else {
+            $error = "Database error: " . $stmt->error;
+        }
+        $stmt->close();
     } else {
-        echo "No image selected or upload error.";
+        $error = "Please fill all required fields and upload a valid image.";
     }
 }
 ?>
@@ -47,9 +70,8 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Add Packages</title>
+    <title>Add New Package</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-
     <style>
         :root {
             --main-color: #180766ff;
@@ -57,84 +79,168 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             --transition: 0.3s ease-in-out;
         }
 
-       
-        
-
-        /* ---------------- Form Section ---------------- */
         .container {
-            height: 100vh;
-            width: 100%;
+            min-height: 100vh;
             background-image: linear-gradient(rgba(100,100,237,0.6), rgba(255,143,241,0.6)), 
-                              url(https://assets.thehansindia.com/h-upload/2019/12/27/248830-worldtour.jpg);
+                              ur[](https://assets.thehansindia.com/h-upload/2019/12/27/248830-worldtour.jpg);
             background-size: cover;
             background-position: center;
             display: flex;
             align-items: center;
             justify-content: center;
-            padding-top: 100px;
-            margin-top: -20px;
+            padding: 40px 20px;
         }
 
         .form {
             border-radius: 24px;
-            width: 90%;
-            max-width: 500px;
-            background: rgba(255,255,255,0.95);
-            padding: 50px 60px 70px;
-            text-align: center;
-            box-shadow: 0 1rem 2rem rgba(0,0,0,0.2);
+            width: 100%;
+            max-width: 580px;
+            background: rgba(255,255,255,0.97);
+            padding: 40px 50px;
+            box-shadow: 0 1rem 2.5rem rgba(0,0,0,0.22);
             transition: transform var(--transition), box-shadow var(--transition);
         }
-        .form:hover { transform: translateY(-5px); box-shadow: 0 2rem 3rem rgba(0,0,0,0.25); }
-        .form h1 { font-size: 2.5rem; color: var(--main-color); margin-bottom: 2rem; text-transform: uppercase; }
+        .form:hover {
+            transform: translateY(-6px);
+            box-shadow: 0 2rem 3.5rem rgba(0,0,0,0.28);
+        }
 
-        .form-box { width: 100%; padding: 15px 20px; margin-bottom: 20px; border: 1px solid #ccc; border-radius: 12px; font-size: 1rem; }
-        .btn { width: 100%; padding: 15px; border: none; border-radius: 12px; background: linear-gradient(135deg, var(--main-color), var(--secondary-color)); color: #fff; font-size: 1.2rem; cursor: pointer; }
-        .btn:hover { transform: scale(1.05); box-shadow: 0 0.5rem 1rem rgba(0,0,0,0.3); }
+        h1 {
+            font-size: 2.4rem;
+            color: var(--main-color);
+            margin-bottom: 1.8rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
 
-        .image-preview { border: 2px dashed #ccc; border-radius: 12px; padding: 10px; position: relative; overflow: hidden; background: #fafafa; margin-bottom: 15px; }
-        .image-preview:hover { border-color: var(--main-color); }
-        .image-preview__image { width: 100%; height: auto; display: none; border-radius: 12px; }
-        .image-preview__default-text { font-size: 1rem; color: #aaa; }
-        /* FORCE DESKTOP NAVBAR */
-@media (min-width: 901px) {
-    .navbar {
-        position: static !important;
-        display: flex !important;
-        flex-direction: row !important;
-        width: auto !important;
-        height: auto !important;
-        background: none !important;
-    }
-}
+        .form-box {
+            width: 100%;
+            padding: 14px 18px;
+            margin-bottom: 18px;
+            border: 1px solid #ddd;
+            border-radius: 10px;
+            font-size: 1rem;
+        }
 
+        label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .required::after {
+            content: " *";
+            color: #e74c3c;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 16px;
+            border: none;
+            border-radius: 10px;
+            background: linear-gradient(135deg, var(--main-color), #2c0f99);
+            color: white;
+            font-size: 1.25rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(24,7,102,0.4);
+        }
+
+        .image-preview {
+            border: 2px dashed #aaa;
+            border-radius: 10px;
+            padding: 12px;
+            text-align: center;
+            background: #f9f9f9;
+            margin: 10px 0 25px;
+            min-height: 140px;
+            position: relative;
+        }
+        .image-preview img {
+            max-width: 100%;
+            max-height: 220px;
+            border-radius: 8px;
+            display: none;
+        }
+        .image-preview span {
+            color: #777;
+            font-size: 1.1rem;
+            line-height: 140px;
+        }
+
+        .message {
+            padding: 12px;
+            margin: 15px 0;
+            border-radius: 8px;
+            font-weight: 500;
+        }
+        .success { background: #d4edda; color: #155724; }
+        .error   { background: #f8d7da; color: #721c24; }
+
+        @media (max-width: 600px) {
+            .form { padding: 30px 25px; }
+            h1 { font-size: 2rem; }
+        }
     </style>
 </head>
 <body>
 
-<?php include"admin_header.php" ?>
+<?php include "admin_header.php"; ?>
 
 <div class="container">
     <div class="form">
-        <h1>Add Packages</h1>
-        <form class="form-box" method="post" enctype="multipart/form-data">
-            <label for="image">Image*:</label>
-            <input type="file" id="image" name="image" accept="image/*" required><br><br>
+        <h1>Add New Package</h1>
+
+        <?php if(isset($success)) { ?>
+            <div class="message success"><?= htmlspecialchars($success) ?></div>
+        <?php } ?>
+        <?php if(isset($error)) { ?>
+            <div class="message error"><?= htmlspecialchars($error) ?></div>
+        <?php } ?>
+
+        <form method="post" enctype="multipart/form-data">
+
+            <label for="image" class="required">Package Image</label>
+            <input type="file" id="image" name="image" accept="image/*" required>
             <div class="image-preview" id="imagePreview">
-                <img src="" alt="Image Preview" class="image-preview__image"/>
-                <span class="image-preview__default-text">Image Preview</span>
+                <span>Image Preview</span>
+                <img src="" alt="Preview" id="previewImg">
             </div>
 
-            <label for="location">Location*:</label>
-            <input type="text" id="location" name="location" required><br><br>
+            <label for="location" class="required">Location</label>
+            <input type="text" id="location" name="location" class="form-box" required placeholder="e.g. Ilam, Chitwan National Park, Phewa Lake">
 
-            <label for="duration">Time Duration*:</label>
-            <input type="text" name="duration" required><br><br>
+            <label for="description">Description</label>
+            <textarea name="description" class="form-box" rows="4" placeholder="Beautiful tea gardens, peaceful hill environment..."></textarea>
 
-            <label for="price">Price*:</label>
-            <input type="number" id="price" name="price" required><br><br>
+            <label for="duration" class="required">Duration</label>
+            <input type="text" name="duration" class="form-box" required placeholder="6Days/5Nights or 3Days/2Nights">
 
-            <button type="submit" class="btn">Add</button>
+            <label for="price" class="required">Price (NPR)</label>
+            <input type="number" id="price" name="price" class="form-box" required min="100" step="1">
+
+            <label for="category">Category</label>
+            <input type="text" name="category" class="form-box" placeholder="Hill, Wildlife, Lake, Cultural...">
+
+            <label for="region">Region</label>
+            <select name="region" class="form-box">
+                <option value="">Select Region</option>
+                <option value="Eastern">Eastern</option>
+                <option value="Central">Central</option>
+                <option value="Western">Western</option>
+                <option value="Mid-Western">Mid-Western</option>
+                <option value="Far-Western">Far-Western</option>
+            </select>
+
+            <label for="activities">Activities (comma separated)</label>
+            <input type="text" name="activities" class="form-box" placeholder="trekking, tea garden, sightseeing, nature, jungle safari, boating...">
+
+            <button type="submit" class="btn">Add Package</button>
         </form>
     </div>
 </div>
@@ -142,27 +248,22 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 <?php include 'footer.php'; ?>
 
 <script>
-document.getElementById("image").addEventListener("change", function() {
-    const file = this.files[0];
-    if (file) {
-        const reader = new FileReader();
-        const preview = document.querySelector(".image-preview__image");
-        const previewDefaultText = document.querySelector(".image-preview__default-text");
+document.getElementById("image").addEventListener("change", function(e) {
+    const file = e.target.files[0];
+    if (!file) return;
 
-        reader.addEventListener("load", function() {
-            preview.setAttribute("src", this.result);
-            preview.style.display = "block";
-            previewDefaultText.style.display = "none";
-        });
-        reader.readAsDataURL(file);
-    }
+    const reader = new FileReader();
+    const preview = document.getElementById("previewImg");
+    const defaultText = document.querySelector("#imagePreview span");
+
+    reader.onload = function(ev) {
+        preview.src = ev.target.result;
+        preview.style.display = "block";
+        defaultText.style.display = "none";
+    };
+    reader.readAsDataURL(file);
 });
-
-// // Mobile menu toggle
-// const menuBtn = document.getElementById('menu-btn');
-// const navbar = document.querySelector('.navbar');
-// menuBtn.addEventListener('click', () => { navbar.classList.toggle('active'); });
- </script>
+</script>
 
 </body>
 </html>
