@@ -2,6 +2,44 @@
 session_start();
 include 'connection.php';
 
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm'])) {
+
+    $booking_id = intval($_POST['booking_id']);
+    $amount = floatval($_POST['amount']);
+
+    $gateway = "eSewa";
+    $status = "Completed";
+    $transaction_id = "TXN" . rand(100000, 999999);
+
+    // جلوگیری duplicate payment
+    $check = $conn->prepare("SELECT * FROM payments WHERE booking_id = ?");
+    $check->bind_param("i", $booking_id);
+    $check->execute();
+    $res = $check->get_result();
+
+    if ($res->num_rows == 0) {
+
+        // 1. Insert payment
+        $stmt1 = $conn->prepare("INSERT INTO payments 
+            (booking_id, gateway, transaction_id, amount, status, created_at) 
+            VALUES (?, ?, ?, ?, ?, NOW())");
+
+        $stmt1->bind_param("issds", $booking_id, $gateway, $transaction_id, $amount, $status);
+        $stmt1->execute();
+
+        // 2. Update booking
+        $stmt2 = $conn->prepare("UPDATE book_form 
+                                SET payment_status = 'Paid' 
+                                WHERE book_id = ?");
+        $stmt2->bind_param("i", $booking_id);
+        $stmt2->execute();
+    }
+
+    // Redirect to avoid resubmission
+    header("Location: payment_success.php?booking_id=" . $booking_id);
+    exit;
+}
+
 $booking_id = isset($_GET['booking_id']) ? intval($_GET['booking_id']) : 0;
 
 if ($booking_id <= 0) {
