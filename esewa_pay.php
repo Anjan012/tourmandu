@@ -421,17 +421,20 @@ function startProcessing() {
         return;
     }
 
-    // Hide form and show processing
+    // Hide form
     document.querySelector('.payment-wrapper > div').style.display = 'none';
+
+    // Show processing
     document.getElementById('processingScreen').style.display = 'flex';
 
-    // Simulate real payment processing delay (2.5 - 4 seconds)
     setTimeout(() => {
         document.getElementById('processingScreen').style.display = 'none';
         document.getElementById('successScreen').style.display = 'block';
-        
-        // Optional: Auto-submit the real form in background if you want to save data
-        // form.submit();
+
+        setTimeout(() => {
+            form.submit();
+        }, 1000); 
+
     }, 3200);
 }
 </script>
